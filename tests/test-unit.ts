@@ -45,20 +45,20 @@ async function testRuntimeEnv() {
     resolveStateDir({ [STATE_DIR_ENV]: "/abs/state" }) === "/abs/state"
   );
 
-  assert("chromiumLaunchArgs() → [] without sandbox marker", chromiumLaunchArgs({}).length === 0);
+  assert("chromiumLaunchArgs() → only the fake media device flag without sandbox marker", JSON.stringify(chromiumLaunchArgs({})) === '["--use-fake-device-for-media-stream"]');
   assert(
     "chromiumLaunchArgs() → --single-process with SANDBOX_RUNTIME",
-    JSON.stringify(chromiumLaunchArgs({ SANDBOX_RUNTIME: "1" })) === '["--single-process"]'
+    JSON.stringify(chromiumLaunchArgs({ SANDBOX_RUNTIME: "1" })) === '["--use-fake-device-for-media-stream","--single-process"]'
   );
   assert(
     "chromiumLaunchArgs() → --single-process with CODEX_SANDBOX",
-    JSON.stringify(chromiumLaunchArgs({ CODEX_SANDBOX: "seatbelt" })) === '["--single-process"]'
+    JSON.stringify(chromiumLaunchArgs({ CODEX_SANDBOX: "seatbelt" })) === '["--use-fake-device-for-media-stream","--single-process"]'
   );
 
   assert("chromiumProxy() → undefined without proxy env", chromiumProxy({}) === undefined);
   assert(
     "chromiumLaunchOptions() without proxy env is exactly { headless, args } (no proxy key)",
-    JSON.stringify(chromiumLaunchOptions({ headless: true }, {})) === '{"headless":true,"args":[]}'
+    JSON.stringify(chromiumLaunchOptions({ headless: true }, {})) === '{"headless":true,"args":["--use-fake-device-for-media-stream"]}'
   );
   const proxied = chromiumProxy({ HTTPS_PROXY: "http://u%40x:p%3Aw@localhost:61437", NO_PROXY: "localhost,10.0.0.0/8" });
   assert("chromiumProxy() → server without credentials", proxied?.server === "http://localhost:61437");
@@ -81,7 +81,7 @@ async function testRuntimeEnv() {
   const both = chromiumLaunchOptions({ headless: false }, { SANDBOX_RUNTIME: "1", HTTPS_PROXY: "http://localhost:1" });
   assert(
     "chromiumLaunchOptions() → --single-process and proxy together",
-    JSON.stringify(both.args) === '["--single-process"]' && both.proxy?.server === "http://localhost:1" && both.headless === false
+    JSON.stringify(both.args) === '["--use-fake-device-for-media-stream","--single-process"]' && both.proxy?.server === "http://localhost:1" && both.headless === false
   );
 
   const env = { ...process.env };

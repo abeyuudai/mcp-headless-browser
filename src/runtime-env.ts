@@ -18,11 +18,17 @@ export function resolveStateDir(env: NodeJS.ProcessEnv = process.env): string {
   return value;
 }
 
+// Without this flag a full Chromium (headed launch) queries the macOS camera and microphone permission at every startup.
+export const FAKE_MEDIA_DEVICE_ARG = "--use-fake-device-for-media-stream";
+
 // Chromium only starts inside the sandbox with --single-process.
 export function chromiumLaunchArgs(
   env: NodeJS.ProcessEnv = process.env
 ): string[] {
-  return env.SANDBOX_RUNTIME || env.CODEX_SANDBOX ? ["--single-process"] : [];
+  return [
+    FAKE_MEDIA_DEVICE_ARG,
+    ...(env.SANDBOX_RUNTIME || env.CODEX_SANDBOX ? ["--single-process"] : []),
+  ];
 }
 
 const PROXY_ENV_ORDER = [
