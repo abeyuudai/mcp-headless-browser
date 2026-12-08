@@ -10,7 +10,7 @@ import { BrowserSessionRegistry } from "../src/browser-registry.js";
 import type { BrowserSession } from "../src/browser-registry.js";
 import { resolveStateDir, chromiumLaunchArgs, chromiumProxy, chromiumLaunchOptions, STATE_DIR_ENV } from "../src/runtime-env.js";
 import { execSync, spawnSync } from "node:child_process";
-import { mkdtemp, rm, stat, unlink } from "node:fs/promises";
+import { chmod, copyFile, mkdir, mkdtemp, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -93,6 +93,53 @@ async function testRuntimeEnv() {
   });
   assert("server exits non-zero when state dir is unset", run.status !== 0 && run.status !== null, `status=${run.status}`);
   assert("server reports the env var name on stderr", (run.stderr ?? "").includes(STATE_DIR_ENV), run.stderr);
+}
+
+async function testStartScript() {
+  console.log("\n=== start-mcp.sh ===");
+  const root = await mkdtemp(join(tmpdir(), "start-mcp-"));
+  try {
+    await mkdir(join(root, "scripts"));
+    await mkdir(join(root, "dist"));
+    const script = join(root, "scripts/start-mcp.sh");
+    await copyFile(join(repoRoot, "scripts/start-mcp.sh"), script);
+    await chmod(script, 0o755);
+    await writeFile(join(root, "dist/index.js"), "");
+    const record = join(root, ".runtime-node");
+    // PATH carries a decoy node so a silent fallback would be visible.
+    const decoyDir = join(root, "decoy");
+    await mkdir(decoyDir);
+    await writeFile(join(decoyDir, "node"), "#!/bin/sh\necho decoy-node\n");
+    await chmod(join(decoyDir, "node"), 0o755);
+    const env = { ...process.env, PATH: `${decoyDir}:${process.env.PATH}` };
+    const run = () => spawnSync("bash", [script, "--flag"], { env, encoding: "utf-8", timeout: 30000 });
+
+    let r = run();
+    assert("no record → non-zero exit", r.status !== 0 && r.status !== null, `status=${r.status}`);
+    assert("no record → stderr names .runtime-node", (r.stderr ?? "").includes(".runtime-node"), r.stderr);
+    assert("no record → PATH node not used", !(r.stdout ?? "").includes("decoy-node"), r.stdout);
+
+    const fake = join(root, "fake-node");
+    await writeFile(fake, '#!/bin/sh\necho "fake-node $*"\n');
+    await chmod(fake, 0o755);
+    await writeFile(record, `${fake}\n`);
+    r = run();
+    assert("record → exits 0", r.status === 0, `status=${r.status} ${r.stderr}`);
+    assert("record → recorded node runs dist/index.js with args", (r.stdout ?? "").trim() === `fake-node ${join(root, "dist/index.js")} --flag`, r.stdout);
+
+    const missing = join(root, "missing-node");
+    await writeFile(record, `${missing}\n`);
+    r = run();
+    assert("unexecutable record → non-zero exit", r.status !== 0 && r.status !== null, `status=${r.status}`);
+    assert("unexecutable record → stderr names the path", (r.stderr ?? "").includes(missing), r.stderr);
+    assert("unexecutable record → PATH node not used", !(r.stdout ?? "").includes("decoy-node"), r.stdout);
+
+    await writeFile(record, "node\n");
+    r = run();
+    assert("relative record → non-zero exit", r.status !== 0 && r.status !== null, `status=${r.status}`);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 }
 
 async function testSessionManager() {
@@ -481,6 +528,7 @@ async function testBrowserSessionRegistry() {
 async function main() {
   console.log("=== ユニットテスト ===");
   await testRuntimeEnv();
+  await testStartScript();
   await testSessionManager();
   await testKeychainAdapter();
   await testKeychainGetPasswordByRef();

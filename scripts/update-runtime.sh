@@ -16,3 +16,8 @@ PLAYWRIGHT_SKIP_BROWSER_GC=1 "$node_bin" "$repo_root/node_modules/playwright/cli
 "$node_bin" "$npm_cli" --prefix "$repo_root" run build
 "$node_bin" -p 'JSON.stringify({node:process.version, executable:process.execPath, brotli:process.versions.brotli})'
 "$node_bin" "$repo_root/node_modules/playwright/cli.js" --version
+
+# Record the Node.js used for this update; scripts/start-mcp.sh starts the server with it.
+record_tmp="$repo_root/.runtime-node.tmp"
+printf '%s\n' "$node_bin" > "$record_tmp"
+mv "$record_tmp" "$repo_root/.runtime-node"
