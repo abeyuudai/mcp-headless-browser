@@ -169,7 +169,7 @@ npm run build
 npx tsx tests/test-unit.ts   # ユニットテスト（ブラウザ不要）
 ```
 
-`src/` のソースは TypeScript ESM。`dist/` にビルド成果物が出る。MCP クライアントは `node dist/index.js` を起動する。
+`src/` のソースは TypeScript ESM。`dist/` にビルド成果物が出る。MCP クライアントは `scripts/start-mcp.sh` を起動する（下記「稼働先への更新反映」）。
 
 ### 稼働先への更新反映
 
@@ -184,6 +184,13 @@ bash scripts/update-runtime.sh /abs/path/to/mcp-headless-browser /abs/path/to/no
 依存関係の再作成、Chromium のインストール、ビルドを順に実行し、失敗した時点で停止する。
 インストール時は `PLAYWRIGHT_SKIP_BROWSER_GC=1` で共有キャッシュ内の他のブラウザの自動削除を止める。
 ブラウザは起動中の他用途と共有されるため、キャッシュ全体を削除しない。
+
+成功した最後に、渡した Node.js の絶対パスを稼働先の `.runtime-node`（git で追跡しない）に記録する。
+MCP クライアントの `command` には `node` でなく `scripts/start-mcp.sh` の絶対パスを指定する。
+このスクリプトは `.runtime-node` のパスの Node.js で `dist/index.js` を起動する。
+PATH 上の `node` には戻らず、`.runtime-node` が無い・実行できない時は理由を標準エラーに出して失敗する。
+接続先を変える前に、先に `update-runtime.sh` を実行して `.runtime-node` を作る。
+Node.js を入れ替えた・消した時も `update-runtime.sh` を再実行する。
 
 処理後は MCP クライアントで headless-browser 接続を再接続する。
 新しいサーバーで `browse_open` に `url: "about:blank"`、`headless: true`、
